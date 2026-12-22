@@ -1,5 +1,12 @@
 import Comparison from '../models/Comparison.js';
-import { getPRs, getPR, getFiles, getChecks, getStatus } from '../services/githubService.js';
+import {
+  getPRs,
+  getPR,
+  getFiles,
+  getChecks,
+  getStatus
+} from '../services/githubService.js';
+
 import { matchesIssue } from '../services/issueMatcher.js';
 import { analyzeFiles } from '../services/codeAnalyzer.js';
 import { scorePR } from '../services/scoringEngine.js';
@@ -60,6 +67,11 @@ export async function compare(req, res) {
     recommendationReason = tiedSolutions.length > 1
       ? `Multiple solutions scored ${winner.score}/100. PR #${winner.number} was selected using the lower PR number as the tie-breaker.`
       : `PR #${winner.number} has the highest eligible score of ${winner.score}/100.`;
+  }
+
+  // Mark exactly one winning solution as selected.
+  for (const result of results) {
+    result.selected = result.number === winner?.number;
   }
 
   const record = await Comparison.create({
