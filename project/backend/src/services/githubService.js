@@ -54,7 +54,8 @@ export async function github(path, options = {}) {
     method = 'GET',
     headers: extraHeaders = {},
     body,
-    cache: useCache = true
+    cache: useCache = true,
+    returnResponse: wantResponse = false
   } = options;
 
   const cacheable = useCache && method.toUpperCase() === 'GET';
@@ -72,7 +73,7 @@ export async function github(path, options = {}) {
 
   for (;;) {
     try {
-      response = await fetch(base + path, {
+      response = await fetch(path.startsWith('http') ? path : base + path, {
         method,
         headers: {
           Accept: 'application/vnd.github+json',
@@ -153,24 +154,39 @@ export async function github(path, options = {}) {
     );
   }
 
-  if (response.status === 204) return null;
+  if (response.status === 204) {
+    if (wantResponse) return { data: null, response };
+    return null;
+  }
 
   const data = await response.json();
   if (cacheable && ttl > 0) cacheSet(path, data, ttl);
+  if (wantResponse) return { data, response };
   return data;
 }
 
 export async function pages(path) {
   const out = [];
-  for (let page = 1; page <= 20; page++) {
-    const batch = await github(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`);
-    if (!Array.isArray(batch)) {
-      throw Object.assign(new Error('Unexpected GitHub response'), { status: 502 });
-    }
-    out.push(...batch);
-    if (batch.length < 100) return out;
+  const firstUrl = `${path}${path.includes('?') ? '&' : '?'}per_page=100`;
+  const first = await github(firstUrl, { returnResponse: true });
+  // Cache hits return the data directly; real responses return { data, response }.
+  const firstData = Array.isArray(first) ? first : first.data;
+  if (!Array.isArray(firstData)) {
+    throw Object.assign(new Error('Unexpected GitHub response'), { status: 502 });
   }
-  throw Object.assign(new Error('GitHub pagination limit exceeded'), { status: 422 });
+  out.push(...firstData);
+  let link = Array.isArray(first) ? null : first.response.headers.get('link');
+  while (link) {
+    const match = link.match(/<([^>]+)>;\s*rel="next"/);
+    if (!match) break;
+    const next = await github(match[1], { returnResponse: true });
+    const nextData = Array.isArray(next) ? next : next.data;
+    if (!Array.isArray(nextData)) break;
+    out.push(...nextData);
+    if (nextData.length < 100) break;
+    link = Array.isArray(next) ? null : next.response.headers.get('link');
+  }
+  return out;
 }
 
 export const getRepo = (o, r) => github(repoPath(o, r));
@@ -195,18 +211,24 @@ export const getFiles = (o, r, n) => pages(`${repoPath(o, r)}/pulls/${n}/files`)
 
 export async function getChecks(o, r, sha) {
   const basePath = `${repoPath(o, r)}/commits/${encodeURIComponent(sha)}/check-runs`;
-  const first = await github(`${basePath}?per_page=100`);
-  const runs = Array.isArray(first?.check_runs) ? [...first.check_runs] : [];
-  const total = Number(first?.total_count) || runs.length;
-
-  for (let page = 2; runs.length < total && page <= 10; page++) {
-    const next = await github(`${basePath}?per_page=100&page=${page}`);
-    const batch = Array.isArray(next?.check_runs) ? next.check_runs : [];
-    if (!batch.length) break;
-    runs.push(...batch);
+  const first = await github(`${basePath}?per_page=100`, { returnResponse: true });
+  const firstData = Array.isArray(first) ? first : first.data;
+  if (!firstData || !Array.isArray(firstData.check_runs)) {
+    return { check_runs: [] };
   }
-
-  return { ...first, check_runs: runs };
+  const runs = [...firstData.check_runs];
+  let link = Array.isArray(first) ? null : first.response.headers.get('link');
+  while (link) {
+    const match = link.match(/<([^>]+)>;\s*rel="next"/);
+    if (!match) break;
+    const next = await github(match[1], { returnResponse: true });
+    const nextData = Array.isArray(next) ? next : next.data;
+    if (!nextData || !Array.isArray(nextData.check_runs)) break;
+    runs.push(...nextData.check_runs);
+    if (nextData.check_runs.length < 100) break;
+    link = Array.isArray(next) ? null : next.response.headers.get('link');
+  }
+  return { ...(Array.isArray(first) ? {} : firstData), check_runs: runs };
 }
 
 export const getStatus = (o, r, sha) =>

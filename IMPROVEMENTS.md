@@ -31,6 +31,7 @@ The frontend was not modified; all API response shapes remain compatible. Histor
 - Request timeouts are mapped to `504`, other network failures to `502`.
 - Added `getPRReady`: retries briefly when GitHub returns `mergeable: null` before scoring or merging (`MERGEABLE_RETRIES`, `MERGEABLE_RETRY_MS`).
 - Check-run retrieval now paginates beyond the first 100 runs when needed.
+- List endpoints (`getIssues`, `getPRs`, `getFiles`) and check-run retrieval now follow GitHub's cursor-based pagination (`Link` header, `rel="next"`) instead of the page-based `page` parameter, which GitHub rejects for large datasets.
 - `server.js` supports a configurable `HOST` environment variable (defaults to `127.0.0.1`).
 
 ### Comparison engine & persistence
