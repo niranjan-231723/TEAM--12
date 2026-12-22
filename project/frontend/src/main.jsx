@@ -3,43 +3,6 @@ import { createRoot } from 'react-dom/client';
 import { api } from './api';
 import './style.css';
 
-const paths = {
-  grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
-  repo:'M4 5h14a2 2 0 0 1 2 2v13H6a2 2 0 0 1-2-2z M4 17h16 M8 5v9',
-  issue:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M12 8v5 M12 16h.01',
-  pr:'M6 3v12 M18 9v6 M6 7h7a5 5 0 0 1 5 5 M3 18a3 3 0 1 0 6 0 3 3 0 0 0-6 0 M15 18a3 3 0 1 0 6 0 3 3 0 0 0-6 0 M3 4a3 3 0 1 0 6 0 3 3 0 0 0-6 0',
-  chart:'M3 20h18 M6 16v-5 M12 16V5 M18 16V9',
-  history:'M3 12a9 9 0 1 0 3-7 M3 3v6h6 M12 7v5l4 2',
-  link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',
-  arrow:'M5 12h14 M14 7l5 5-5 5',
-  check:'M5 12l4 4L19 6',
-  code:'M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18',
-  refresh:'M20 7v5h-5 M4 17v-5h5 M5 8a8 8 0 0 1 14-2l1 6 M4 12l1 6',
-  external:'M13 4h7v7 M20 4L9 15 M10 4H4v16h16v-6',
-  shield:'M12 2l9 4v6c0 5-4 8-9 10-5-2-9-5-9-10V6z M8 12l3 3 5-6',
-  close:'M6 6l12 12 M18 6L6 18',
-  menu:'M4 7h16 M4 12h16 M4 17h16',
-  clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M12 6v6l4 2'
-};
-
-function Icon({ name, size = 18 }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d={paths[name] || paths.code}/>
-    </svg>
-  );
-}
-
 const nav = [
   'Overview',
   'Issues',
@@ -49,6 +12,15 @@ const nav = [
 ];
 
 const date = v => v ? new Date(v).toLocaleString() : '—';
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const ciLabel = { passed: 'passed', failed: 'failed', pending: 'pending', unknown: 'not run' };
+const pageCopy = {
+  Overview: 'Compare open pull requests and pick the strongest fix for an issue.',
+  Issues: 'Open issues in this repository. Start a comparison from any issue.',
+  'Pull requests': 'Open pull requests waiting for review.',
+  Compare: 'Choose an issue to rank the pull requests linked to it.',
+  History: 'Saved comparison results for this repository.'
+};
 
 function Empty({ title, children }) {
   return (
@@ -321,6 +293,8 @@ function App() {
     <div className="shell">
 
       <main>
+        <div className={'progress' + (busy ? ' on' : '')} aria-hidden="true"/>
+
         <header className="topbar">
           <div className="topbar-row">
             <div className="brand">
@@ -379,15 +353,7 @@ function App() {
                 <div>
                   <h1>{page}</h1>
 
-                  <p>
-                    {{
-                      Overview: 'Evaluate competing pull requests and select the strongest solution.',
-                      Issues: 'Open issues available for solution comparison.',
-                      'Pull requests': 'Review open pull requests in the repository.',
-                      Compare: 'Compare linked solutions and select the best solution.',
-                      History: 'Previous comparison results saved in MongoDB.'
-                    }[page]}
-                  </p>
+                  <p>{pageCopy[page]}</p>
                 </div>
 
                 {repo && (
@@ -444,10 +410,11 @@ function App() {
                     {error}
 
                     <button
+                      className="error-close"
                       onClick={() => setError('')}
                       aria-label="Dismiss error"
                     >
-                      <Icon name="close" size={16}/>
+                      <span aria-hidden="true">×</span>
                     </button>
                   </div>
                 )}
@@ -492,6 +459,7 @@ function App() {
               {page === 'Issues' && (
                 <section className="panel reveal" data-reveal>
                   <div className="section-head">
+                    <h2>All open issues</h2>
                     <span className="meta-count">{issues.length} open</span>
                   </div>
 
@@ -502,11 +470,14 @@ function App() {
               {page === 'Pull requests' && (
                 <section className="panel reveal" data-reveal>
                   <div className="section-head">
+                    <h2>All open pull requests</h2>
                     <span className="meta-count">{prs.length} open</span>
                   </div>
 
                   {prs.length ? prs.map(p => (
                     <div className="item" key={p.number}>
+                      <span className="row-num mono">#{p.number}</span>
+
                       <div className="grow">
                         <a
                           href={p.html_url}
@@ -517,12 +488,14 @@ function App() {
                         </a>
 
                         <small>
-                          <span className="mono">#{p.number}</span> · {p.user?.login} · {date(p.created_at)}
+                          {p.user?.login} · {date(p.created_at)}
                         </small>
                       </div>
                     </div>
                   )) : (
-                    <Empty title="No open pull requests"/>
+                    <Empty title="No open pull requests">
+                      Nothing is waiting for review in this repository.
+                    </Empty>
                   )}
                 </section>
               )}
@@ -530,6 +503,7 @@ function App() {
               {page === 'Compare' && (
                 <>
                   <section className="panel reveal" data-reveal>
+                    <div className="panel-title">New comparison</div>
                     <h2>Select an issue</h2>
 
                     <form
@@ -548,8 +522,8 @@ function App() {
                           setResult(null);
                         }}
                       >
-                        <option value="">
-                          Choose an open issue
+                        <option value="" disabled>
+                          Select an open issue
                         </option>
 
                         {issues.map(i => (
@@ -576,7 +550,7 @@ function App() {
                         <h2>Comparison results</h2>
 
                         <span className="meta-count">
-                          {result.results.length} solutions
+                          {count(result.results.length, 'solution')}
                         </span>
                       </div>
 
@@ -585,7 +559,7 @@ function App() {
                       {result.recommended != null ? (
                         <div className="recommendation">
                           <div>
-                            <div className="rec-label">Recommended</div>
+                            <div className="rec-label">Recommended solution</div>
                             <h3>PR #{result.recommended}</h3>
                           </div>
 
@@ -596,11 +570,10 @@ function App() {
                         </div>
                       ) : (
                         <div className="recommendation empty-recommendation">
-                          <span className="rec-label">No solution selected</span>
+                          <span className="rec-label">No eligible solution</span>
 
                           <p>
-                            No recommended solution is available
-                            for this comparison.
+                            No linked pull request passed the eligibility checks.
                           </p>
                         </div>
                       )}
@@ -633,7 +606,7 @@ function App() {
                                 </div>
 
                                 <span className={'state' + (isWinner(r) ? ' on' : '')}>
-                                  {isWinner(r) ? 'Selected' : 'Not selected'}
+                                  {isWinner(r) ? 'Selected' : r.eligible ? 'Eligible' : 'Ineligible'}
                                 </span>
                               </div>
 
@@ -652,17 +625,17 @@ function App() {
                               </div>
 
                               <div className="metrics">
-                                <span>CI: {r.ci}</span>
-                                <span>Files: {r.changedFiles}</span>
-                                <span>Tests: {r.testFiles}</span>
+                                <span>CI {ciLabel[r.ci] || r.ci}</span>
+                                <span>{count(r.changedFiles, 'file')}</span>
+                                <span>{count(r.testFiles, 'test')}</span>
                                 <span>
-                                  +{r.additions} / −{r.deletions}
+                                  +{r.additions} −{r.deletions}
                                 </span>
                               </div>
 
                               <details>
                                 <summary>
-                                  Score breakdown and files
+                                  Score details and changed files
                                 </summary>
 
                                 <p>
@@ -715,9 +688,8 @@ function App() {
                           ))}
                         </div>
                       ) : (
-                        <Empty title="No linked solutions">
-                          PR descriptions must reference the issue
-                          using a closing keyword such as “Fixes #3”.
+                        <Empty title="No linked pull requests">
+                          Add a closing keyword such as “Fixes #3” to a pull request description to link it to this issue.
                         </Empty>
                       )}
 
@@ -729,16 +701,23 @@ function App() {
               {page === 'History' && (
                 <section className="panel reveal" data-reveal>
                   <div className="section-head">
-                    <h2>Saved comparisons</h2>
+                    <h2>Recent comparisons</h2>
+                    <span className="meta-count">
+                      {history.length === 1 ? '1 saved' : `${history.length} saved`}
+                    </span>
                   </div>
 
-                  {history.length ? history.map(h => (
+                  {history.length ? history.map((h, index) => (
                     <div className="item" key={h._id}>
+                      <span className="row-num mono">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+
                       <div className="grow">
                         <b>Issue <span className="mono">#{h.issueNumber}</span></b>
 
                         <small>
-                          {date(h.createdAt)} · {h.results?.length || 0} solutions
+                          {date(h.createdAt)} · {count(h.results?.length || 0, 'solution')}
                         </small>
                       </div>
 
@@ -761,7 +740,9 @@ function App() {
                       </button>
                     </div>
                   )) : (
-                    <Empty title="No comparisons yet"/>
+                    <Empty title="No comparisons yet">
+                      Run a comparison and the result will be saved here.
+                    </Empty>
                   )}
                 </section>
               )}
@@ -793,14 +774,15 @@ function App() {
                   setKey('');
                 }}
               >
-                <Icon name="close" size={17}/>
+                <span aria-hidden="true">×</span>
               </button>
             </div>
 
             <p>
-              This will {modal.action} pull request
-              {' '}<span className="mono">#{modal.pr.number}</span> on GitHub.
-              This action changes the repository.
+              {modal.action === 'merge'
+                ? 'This will merge pull request '
+                : 'This will close pull request '}
+              <span className="mono">#{modal.pr.number}</span> on GitHub immediately.
             </p>
 
             <label>
@@ -843,7 +825,11 @@ function App() {
                 className="primary"
                 disabled={busy || !confirm || !key}
               >
-                {busy ? 'Working…' : 'Confirm'}
+                {busy
+                  ? 'Working…'
+                  : modal.action === 'merge'
+                    ? 'Merge pull request'
+                    : 'Close pull request'}
               </button>
             </div>
           </form>
@@ -857,6 +843,8 @@ function App() {
 function issueList(items, compare) {
   return items.length ? items.map(i => (
     <div className="item" key={i.number}>
+      <span className="row-num mono">#{i.number}</span>
+
       <div className="grow">
         <a
           href={i.html_url}
@@ -867,7 +855,7 @@ function issueList(items, compare) {
         </a>
 
         <small>
-          <span className="mono">#{i.number}</span> · {i.user?.login} · {date(i.created_at)}
+          {i.user?.login} · {date(i.created_at)}
         </small>
       </div>
 
@@ -876,7 +864,9 @@ function issueList(items, compare) {
       </button>
     </div>
   )) : (
-    <Empty title="No open issues"/>
+    <Empty title="No open issues">
+      Everything is closed in this repository.
+    </Empty>
   );
 }
 

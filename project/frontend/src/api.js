@@ -6,7 +6,7 @@ const part = encodeURIComponent;
 async function request(path, options = {}) {
   let response;
   try { response = await fetch(base + path, { ...options, headers: {'Content-Type':'application/json', ...options.headers} }); }
-  catch { throw new Error('Cannot reach the backend. Check that it is running on port 5000.'); }
+  catch { throw new Error('Cannot reach the API. Check that the backend is running.'); }
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error || `Request failed (${response.status})`);
   if (data === null) throw new Error('Unexpected backend response.');
