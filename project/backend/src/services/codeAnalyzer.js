@@ -53,7 +53,6 @@ export function analyzeFiles(files) {
       extension,
       additions: f.additions || 0,
       deletions: f.deletions || 0,
-      patch,
       metrics: {
         patchAvailable: patch !== null,
         addedCodeLines: addedLines.length,
