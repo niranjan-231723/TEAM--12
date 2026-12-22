@@ -41,65 +41,20 @@ function Icon({ name, size = 18 }) {
 }
 
 const nav = [
-  ['Overview', 'grid'],
-  ['Issues', 'issue'],
-  ['Pull requests', 'pr'],
-  ['Compare', 'chart'],
-  ['History', 'history']
+  'Overview',
+  'Issues',
+  'Pull requests',
+  'Compare',
+  'History'
 ];
 
 const date = v => v ? new Date(v).toLocaleString() : '—';
 
-function Badge({ children, tone = '' }) {
-  return <span className={'badge ' + tone}>{children}</span>;
-}
-
 function Empty({ title, children }) {
   return (
     <div className="empty">
-      <Icon name="code" size={30}/>
       <h3>{title}</h3>
       <p>{children}</p>
-    </div>
-  );
-}
-
-function Tilt({ children, className = '', max = 4, ...rest }) {
-  const ref = useRef(null);
-
-  function enabled() {
-    return (
-      window.matchMedia('(pointer: fine)').matches &&
-      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
-  }
-
-  function move(e) {
-    if (!ref.current || !enabled()) return;
-    const r = ref.current.getBoundingClientRect();
-    const px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-    const py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-    ref.current.style.setProperty('--rx', `${(0.5 - py) * max}deg`);
-    ref.current.style.setProperty('--ry', `${(px - 0.5) * max}deg`);
-    ref.current.style.setProperty('--mx', `${px * 100}%`);
-    ref.current.style.setProperty('--my', `${py * 100}%`);
-  }
-
-  function leave() {
-    if (!ref.current) return;
-    ref.current.style.setProperty('--rx', '0deg');
-    ref.current.style.setProperty('--ry', '0deg');
-  }
-
-  return (
-    <div
-      ref={ref}
-      className={'tilt ' + className}
-      onPointerMove={move}
-      onPointerLeave={leave}
-      {...rest}
-    >
-      {children}
     </div>
   );
 }
@@ -121,8 +76,8 @@ function HeroScene() {
     const py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) - 0.5;
     ref.current.style.setProperty('--sx', `${px * 14}deg`);
     ref.current.style.setProperty('--sy', `${-py * 10}deg`);
-    ref.current.style.setProperty('--px', `${px * 18}px`);
-    ref.current.style.setProperty('--py', `${py * 12}px`);
+    ref.current.style.setProperty('--px', `${px * 16}px`);
+    ref.current.style.setProperty('--py', `${py * 10}px`);
   }
 
   function leave() {
@@ -354,10 +309,6 @@ function App() {
       ? 'Checking API'
       : 'API offline';
 
-  const selected = issues.find(
-    i => String(i.number) === issue
-  );
-
   // Only the recommended PR is considered selected.
   function isWinner(pr) {
     return (
@@ -373,14 +324,7 @@ function App() {
         <header className="topbar">
           <div className="topbar-row">
             <div className="brand">
-              <div className="brandmark">
-                <Icon name="code" size={17}/>
-              </div>
-
-              <div>
-                <strong>Impact</strong>
-                <small>Code solution selector</small>
-              </div>
+              <strong>Impact<span>.</span></strong>
             </div>
 
             <nav
@@ -388,14 +332,13 @@ function App() {
               className={'top-nav' + (menuOpen ? ' open' : '')}
               aria-label="Workspace"
             >
-              {nav.map(([p, i]) => (
+              {nav.map(p => (
                 <button
                   key={p}
                   className={page === p ? 'active' : ''}
                   aria-current={page === p ? 'page' : undefined}
                   onClick={() => navTo(p)}
                 >
-                  <Icon name={i} size={16}/>
                   {p}
                 </button>
               ))}
@@ -411,7 +354,6 @@ function App() {
                 className={'top-repo' + (repo ? ' on' : '')}
                 title={repo?.fullName || 'Not connected'}
               >
-                <Icon name="repo" size={15}/>
                 <span>{repo?.fullName || 'Not connected'}</span>
               </div>
 
@@ -423,7 +365,7 @@ function App() {
                 aria-controls="primary-nav"
                 onClick={() => setMenuOpen(v => !v)}
               >
-                <Icon name={menuOpen ? 'close' : 'menu'} size={18}/>
+                {menuOpen ? 'Close' : 'Menu'}
               </button>
             </div>
           </div>
@@ -435,15 +377,11 @@ function App() {
             <div className="hero-main">
               <div className="heading">
                 <div>
-                  <div className="eyebrow">
-                    Code impact analysis
-                  </div>
-
                   <h1>{page}</h1>
 
                   <p>
                     {{
-                      Overview: 'Inspect repository activity and evaluate competing solutions.',
+                      Overview: 'Evaluate competing pull requests and select the strongest solution.',
                       Issues: 'Open issues available for solution comparison.',
                       'Pull requests': 'Review open pull requests in the repository.',
                       Compare: 'Compare linked solutions and select the best solution.',
@@ -458,91 +396,82 @@ function App() {
                     disabled={busy}
                     onClick={() => run(() => load(repo))}
                   >
-                    <Icon name="refresh" size={16}/> Refresh
+                    Refresh
                   </button>
                 )}
               </div>
 
-              <form className="panel connect" onSubmit={connect}>
-                <label className="panel-title" htmlFor="repo-url">
-                  <Icon name="repo" size={16}/> Repository
-                </label>
+              <div className="hero-side">
+                <form className="panel connect" onSubmit={connect}>
+                  <label className="panel-title" htmlFor="repo-url">
+                    Repository
+                  </label>
 
-                <div className="input-row">
-                  <input
-                    id="repo-url"
-                    type="url"
-                    required
-                    placeholder="https://github.com/owner/repository"
-                    value={url}
-                    onChange={e => setUrl(e.target.value)}
-                  />
+                  <div className="input-row">
+                    <input
+                      id="repo-url"
+                      type="url"
+                      required
+                      placeholder="https://github.com/owner/repository"
+                      value={url}
+                      onChange={e => setUrl(e.target.value)}
+                    />
 
-                  <button className="primary" disabled={busy}>
-                    {busy ? 'Working…' : 'Connect repository'}
-                    <Icon name="arrow" size={16}/>
-                  </button>
-                </div>
+                    <button className="primary" disabled={busy}>
+                      {busy ? 'Working…' : 'Connect repository'}
+                    </button>
+                  </div>
 
-                {repo && (
-                  <div className="connected">
-                    <Badge tone="green">Connected</Badge>
+                  {repo && (
+                    <div className="connected">
+                      <span className="state on"><i/>Connected</span>
 
-                    <a
-                      href={repo.url}
-                      target="_blank"
-                      rel="noreferrer"
+                      <a
+                        href={repo.url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {repo.fullName}
+                      </a>
+
+                      <span className="mono">{repo.defaultBranch}</span>
+                    </div>
+                  )}
+                </form>
+
+                {error && (
+                  <div className="error" role="alert">
+                    {error}
+
+                    <button
+                      onClick={() => setError('')}
+                      aria-label="Dismiss error"
                     >
-                      {repo.fullName} <Icon name="external" size={12}/>
-                    </a>
-
-                    <span className="mono">{repo.defaultBranch}</span>
+                      <Icon name="close" size={16}/>
+                    </button>
                   </div>
                 )}
-              </form>
-
-              {error && (
-                <div className="error" role="alert">
-                  {error}
-
-                  <button
-                    onClick={() => setError('')}
-                    aria-label="Dismiss error"
-                  >
-                    <Icon name="close"/>
-                  </button>
-                </div>
-              )}
+              </div>
             </div>
 
             {!repo && <HeroScene/>}
           </div>
 
-          {!repo ? (
-            <div className="empty-reveal reveal" data-reveal>
-              <Empty title="Connect a repository">
-                Enter a GitHub repository URL to load issues and pull requests.
-              </Empty>
-            </div>
-          ) : (
+          {repo && (
             <div className="page-body" key={page}>
 
               {page === 'Overview' && (
                 <>
-                  <div className="panel stats reveal" data-reveal>
+                  <div className="stats reveal" data-reveal>
                     {[
-                      ['Open issues', issues.length, 'issue'],
-                      ['Open pull requests', prs.length, 'pr'],
-                      ['Comparisons', history.length, 'chart']
-                    ].map(([label, val, icon]) => (
-                      <Tilt className="stat" max={3} key={label}>
-                        <div className="stat-label">
-                          <span>{label}</span>
-                          <Icon name={icon} size={16}/>
-                        </div>
-
+                      ['Open issues', issues.length],
+                      ['Open pull requests', prs.length],
+                      ['Comparisons', history.length]
+                    ].map(([label, val]) => (
+                      <div className="stat" key={label}>
+                        <span className="stat-label">{label}</span>
                         <strong>{val}</strong>
-                      </Tilt>
+                      </div>
                     ))}
                   </div>
 
@@ -551,7 +480,7 @@ function App() {
                       <h2>Open issues</h2>
 
                       <button className="ghost" onClick={() => navTo('Issues')}>
-                        View all <Icon name="arrow" size={15}/>
+                        View all
                       </button>
                     </div>
 
@@ -563,8 +492,7 @@ function App() {
               {page === 'Issues' && (
                 <section className="panel reveal" data-reveal>
                   <div className="section-head">
-                    <h2>Issues</h2>
-                    <Badge>{issues.length} open</Badge>
+                    <span className="meta-count">{issues.length} open</span>
                   </div>
 
                   {issueList(issues, compare)}
@@ -574,16 +502,11 @@ function App() {
               {page === 'Pull requests' && (
                 <section className="panel reveal" data-reveal>
                   <div className="section-head">
-                    <h2>Open pull requests</h2>
-                    <Badge>{prs.length} open</Badge>
+                    <span className="meta-count">{prs.length} open</span>
                   </div>
 
                   {prs.length ? prs.map(p => (
                     <div className="item" key={p.number}>
-                      <div className="item-icon">
-                        <Icon name="pr"/>
-                      </div>
-
                       <div className="grow">
                         <a
                           href={p.html_url}
@@ -594,11 +517,9 @@ function App() {
                         </a>
 
                         <small>
-                          #{p.number} · {p.user?.login} · {date(p.created_at)}
+                          <span className="mono">#{p.number}</span> · {p.user?.login} · {date(p.created_at)}
                         </small>
                       </div>
-
-                      <Badge tone="green">Open</Badge>
                     </div>
                   )) : (
                     <Empty title="No open pull requests"/>
@@ -646,9 +567,6 @@ function App() {
                       </button>
                     </form>
 
-                    {selected && (
-                      <p className="selected-issue">{selected.title}</p>
-                    )}
                   </section>
 
                   {result && (
@@ -657,9 +575,9 @@ function App() {
                       <div className="section-head results-head">
                         <h2>Comparison results</h2>
 
-                        <Badge>
+                        <span className="meta-count">
                           {result.results.length} solutions
-                        </Badge>
+                        </span>
                       </div>
 
                       {/* Display exactly one recommended solution */}
@@ -667,7 +585,7 @@ function App() {
                       {result.recommended != null ? (
                         <div className="recommendation">
                           <div>
-                            <div className="eyebrow">Recommended</div>
+                            <div className="rec-label">Recommended</div>
                             <h3>PR #{result.recommended}</h3>
                           </div>
 
@@ -678,9 +596,7 @@ function App() {
                         </div>
                       ) : (
                         <div className="recommendation empty-recommendation">
-                          <Badge tone="amber">
-                            No solution selected
-                          </Badge>
+                          <span className="rec-label">No solution selected</span>
 
                           <p>
                             No recommended solution is available
@@ -695,14 +611,13 @@ function App() {
                         <div className="solution-list">
                           {result.results.map((r, index) => (
                             <div
-                              className="reveal"
+                              className={
+                                'solution reveal' +
+                                (isWinner(r) ? ' winner' : '')
+                              }
                               data-reveal
                               style={{ '--reveal-delay': `${80 + index * 70}ms` }}
                               key={r.number}
-                            >
-                            <Tilt
-                              className={'solution' + (isWinner(r) ? ' winner' : '')}
-                              max={3.5}
                             >
                               <div className="section-head">
                                 <div className="solution-title">
@@ -717,13 +632,9 @@ function App() {
                                   <small>by {r.author}</small>
                                 </div>
 
-                                <Badge
-                                  tone={isWinner(r) ? 'green' : ''}
-                                >
-                                  {isWinner(r)
-                                    ? 'Selected'
-                                    : 'Not selected'}
-                                </Badge>
+                                <span className={'state' + (isWinner(r) ? ' on' : '')}>
+                                  {isWinner(r) ? 'Selected' : 'Not selected'}
+                                </span>
                               </div>
 
                               <div className="score-row">
@@ -800,7 +711,6 @@ function App() {
 
                                 </div>
                               )}
-                            </Tilt>
                             </div>
                           ))}
                         </div>
@@ -824,10 +734,6 @@ function App() {
 
                   {history.length ? history.map(h => (
                     <div className="item" key={h._id}>
-                      <div className="item-icon">
-                        <Icon name="history" size={17}/>
-                      </div>
-
                       <div className="grow">
                         <b>Issue <span className="mono">#{h.issueNumber}</span></b>
 
@@ -875,10 +781,7 @@ function App() {
             aria-labelledby="dialog-title"
           >
             <div className="dialog-head">
-              <div>
-                <div className="eyebrow">Repository action</div>
-                <h2 id="dialog-title">Confirm {modal.action}</h2>
-              </div>
+              <h2 id="dialog-title">Confirm {modal.action}</h2>
 
               <button
                 type="button"
@@ -954,10 +857,6 @@ function App() {
 function issueList(items, compare) {
   return items.length ? items.map(i => (
     <div className="item" key={i.number}>
-      <div className="item-icon">
-        <Icon name="issue" size={17}/>
-      </div>
-
       <div className="grow">
         <a
           href={i.html_url}
@@ -973,7 +872,7 @@ function issueList(items, compare) {
       </div>
 
       <button className="ghost" onClick={() => compare(i.number)}>
-        Compare <Icon name="arrow" size={15}/>
+        Compare
       </button>
     </div>
   )) : (
