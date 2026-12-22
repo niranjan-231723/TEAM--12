@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from './api';
 import './style.css';
@@ -63,6 +63,132 @@ function Empty({ title, children }) {
   );
 }
 
+function Tilt({ children, className = '', max = 4, ...rest }) {
+  const ref = useRef(null);
+
+  function enabled() {
+    return (
+      window.matchMedia('(pointer: fine)').matches &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  function move(e) {
+    if (!ref.current || !enabled()) return;
+    const r = ref.current.getBoundingClientRect();
+    const px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    const py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    ref.current.style.setProperty('--rx', `${(0.5 - py) * max}deg`);
+    ref.current.style.setProperty('--ry', `${(px - 0.5) * max}deg`);
+    ref.current.style.setProperty('--mx', `${px * 100}%`);
+    ref.current.style.setProperty('--my', `${py * 100}%`);
+  }
+
+  function leave() {
+    if (!ref.current) return;
+    ref.current.style.setProperty('--rx', '0deg');
+    ref.current.style.setProperty('--ry', '0deg');
+  }
+
+  return (
+    <div
+      ref={ref}
+      className={'tilt ' + className}
+      onPointerMove={move}
+      onPointerLeave={leave}
+      {...rest}
+    >
+      {children}
+    </div>
+  );
+}
+
+function HeroScene() {
+  const ref = useRef(null);
+
+  function enabled() {
+    return (
+      window.matchMedia('(pointer: fine)').matches &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  function move(e) {
+    if (!ref.current || !enabled()) return;
+    const r = ref.current.getBoundingClientRect();
+    const px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) - 0.5;
+    const py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) - 0.5;
+    ref.current.style.setProperty('--sx', `${px * 14}deg`);
+    ref.current.style.setProperty('--sy', `${-py * 10}deg`);
+    ref.current.style.setProperty('--px', `${px * 18}px`);
+    ref.current.style.setProperty('--py', `${py * 12}px`);
+  }
+
+  function leave() {
+    if (!ref.current) return;
+    ref.current.style.setProperty('--sx', '0deg');
+    ref.current.style.setProperty('--sy', '0deg');
+    ref.current.style.setProperty('--px', '0px');
+    ref.current.style.setProperty('--py', '0px');
+  }
+
+  return (
+    <div
+      className="hero-visual"
+      ref={ref}
+      onPointerMove={move}
+      onPointerLeave={leave}
+      aria-hidden="true"
+    >
+      <div className="scene-aura"/>
+      <div className="scene">
+        <div className="scene-float">
+          <div className="scene-orbit"/>
+          <div className="scene-floor"/>
+
+          <div className="scene-card card-back">
+            <div className="scene-card-head">
+              <span className="scene-pr">PR #482</span>
+              <span className="scene-state">Candidate</span>
+            </div>
+            <div className="scene-title">Refactor retry backoff</div>
+            <div className="scene-score"><strong>74</strong><span>/100</span></div>
+            <div className="scene-bar"><i style={{ width: '74%' }}/></div>
+          </div>
+
+          <div className="scene-card card-mid">
+            <div className="scene-card-head">
+              <span className="scene-pr">PR #517</span>
+              <span className="scene-state">Candidate</span>
+            </div>
+            <div className="scene-title">Guard queue on reconnect</div>
+            <div className="scene-score"><strong>81</strong><span>/100</span></div>
+            <div className="scene-bar"><i style={{ width: '81%' }}/></div>
+          </div>
+
+          <div className="scene-card card-front">
+            <div className="scene-card-head">
+              <span className="scene-pr">PR #503</span>
+              <span className="scene-selected">Selected</span>
+            </div>
+            <div className="scene-title">Fix race condition in sync engine</div>
+            <div className="scene-score"><strong>94</strong><span>/100</span></div>
+            <div className="scene-bar"><i style={{ width: '94%' }}/></div>
+            <div className="scene-meta">
+              <span>CI passing</span>
+              <span>12 files</span>
+              <span>+184 −52</span>
+            </div>
+          </div>
+
+          <div className="scene-chip chip-one"><i/>CI passing</div>
+          <div className="scene-chip chip-two">18 tests</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [url, setUrl] = useState('');
   const [repo, setRepo] = useState(null);
@@ -87,6 +213,31 @@ function App() {
       .then(() => setOnline(true))
       .catch(() => setOnline(false));
   }, []);
+
+  useEffect(() => {
+    const items = document.querySelectorAll('[data-reveal]:not(.in)');
+    if (!items.length) return;
+
+    if (
+      !('IntersectionObserver' in window) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      items.forEach(el => el.classList.add('in'));
+      return;
+    }
+
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -4% 0px' });
+
+    items.forEach(el => observer.observe(el));
+    return () => observer.disconnect();
+  }, [page, repo, result, issues, prs, history]);
 
   async function run(fn) {
     setBusy(true);
@@ -197,7 +348,7 @@ function App() {
       <aside>
         <div className="brand">
           <div className="brandmark">
-            <Icon name="code" size={23}/>
+            <Icon name="code" size={17}/>
           </div>
 
           <div>
@@ -206,26 +357,29 @@ function App() {
           </div>
         </div>
 
-        <div className="side-label">WORKSPACE</div>
+        <div className="side-section">
+          <div className="side-label">Workspace</div>
 
-        <nav>
-          {nav.map(([p, i]) => (
-            <button
-              key={p}
-              className={page === p ? 'active' : ''}
-              onClick={() => navTo(p)}
-            >
-              <Icon name={i}/>
-              {p}
-            </button>
-          ))}
-        </nav>
+          <nav aria-label="Workspace">
+            {nav.map(([p, i]) => (
+              <button
+                key={p}
+                className={page === p ? 'active' : ''}
+                aria-current={page === p ? 'page' : undefined}
+                onClick={() => navTo(p)}
+              >
+                <Icon name={i} size={17}/>
+                {p}
+              </button>
+            ))}
+          </nav>
+        </div>
 
         <div className="side-bottom">
-          <div className="side-label">REPOSITORY</div>
+          <div className="side-label">Repository</div>
 
           <div className="side-repo">
-            <Icon name="repo"/>
+            <Icon name="repo" size={16}/>
             <span>{repo?.fullName || 'Not connected'}</span>
           </div>
         </div>
@@ -237,7 +391,7 @@ function App() {
             Workspace <span>/</span> <b>{page}</b>
           </div>
 
-          <div className="status">
+          <div className="status" role="status">
             <i className={online ? 'on' : ''}/>
             {online
               ? 'API connected'
@@ -249,119 +403,127 @@ function App() {
 
         <div className="content">
 
-          <div className="heading">
-            <div>
-              <div className="eyebrow">
-                CODE IMPACT ANALYSIS
+          <div className={'hero-grid' + (repo ? ' single' : '')}>
+            <div className="hero-main">
+              <div className="heading">
+                <div>
+                  <div className="eyebrow">
+                    Code impact analysis
+                  </div>
+
+                  <h1>{page}</h1>
+
+                  <p>
+                    {{
+                      Overview: 'Inspect repository activity and evaluate competing solutions.',
+                      Issues: 'Open issues available for solution comparison.',
+                      'Pull requests': 'Review open pull requests in the repository.',
+                      Compare: 'Compare linked solutions and select the best solution.',
+                      History: 'Previous comparison results saved in MongoDB.'
+                    }[page]}
+                  </p>
+                </div>
+
+                {repo && (
+                  <button
+                    className="ghost"
+                    disabled={busy}
+                    onClick={() => run(() => load(repo))}
+                  >
+                    <Icon name="refresh" size={16}/> Refresh
+                  </button>
+                )}
               </div>
 
-              <h1>{page}</h1>
+              <form className="panel connect" onSubmit={connect}>
+                <label className="panel-title" htmlFor="repo-url">
+                  <Icon name="repo" size={16}/> Repository
+                </label>
 
-              <p>
-                {{
-                  Overview: 'Inspect repository activity and evaluate competing solutions.',
-                  Issues: 'Open issues available for solution comparison.',
-                  'Pull requests': 'Review open pull requests in the repository.',
-                  Compare: 'Compare linked solutions and select the best solution.',
-                  History: 'Previous comparison results saved in MongoDB.'
-                }[page]}
-              </p>
+                <div className="input-row">
+                  <input
+                    id="repo-url"
+                    type="url"
+                    required
+                    placeholder="https://github.com/owner/repository"
+                    value={url}
+                    onChange={e => setUrl(e.target.value)}
+                  />
+
+                  <button className="primary" disabled={busy}>
+                    {busy ? 'Working…' : 'Connect repository'}
+                    <Icon name="arrow" size={16}/>
+                  </button>
+                </div>
+
+                {repo && (
+                  <div className="connected">
+                    <Badge tone="green">Connected</Badge>
+
+                    <a
+                      href={repo.url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {repo.fullName} <Icon name="external" size={12}/>
+                    </a>
+
+                    <span className="mono">{repo.defaultBranch}</span>
+                  </div>
+                )}
+              </form>
+
+              {error && (
+                <div className="error" role="alert">
+                  {error}
+
+                  <button
+                    onClick={() => setError('')}
+                    aria-label="Dismiss error"
+                  >
+                    <Icon name="close"/>
+                  </button>
+                </div>
+              )}
             </div>
 
-            {repo && (
-              <button
-                disabled={busy}
-                onClick={() => run(() => load(repo))}
-              >
-                <Icon name="refresh"/> Refresh
-              </button>
-            )}
+            {!repo && <HeroScene/>}
           </div>
 
-          <form className="panel connect" onSubmit={connect}>
-            <div className="panel-title">
-              <Icon name="repo"/> Repository
-            </div>
-
-            <div className="input-row">
-              <input
-                type="url"
-                required
-                placeholder="https://github.com/owner/repository"
-                value={url}
-                onChange={e => setUrl(e.target.value)}
-              />
-
-              <button className="primary" disabled={busy}>
-                {busy ? 'Working…' : 'Connect repository'}
-                <Icon name="arrow"/>
-              </button>
-            </div>
-
-            {repo && (
-              <div className="connected">
-                <Badge tone="green">Connected</Badge>
-
-                {' '}
-
-                <a
-                  href={repo.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {repo.fullName} <Icon name="external" size={13}/>
-                </a>
-
-                <span> · {repo.defaultBranch}</span>
-              </div>
-            )}
-          </form>
-
-          {error && (
-            <div className="error" role="alert">
-              {error}
-
-              <button
-                onClick={() => setError('')}
-                aria-label="Dismiss error"
-              >
-                <Icon name="close"/>
-              </button>
-            </div>
-          )}
-
           {!repo ? (
-            <Empty title="Connect a repository">
-              Enter a GitHub repository URL to load issues and pull requests.
-            </Empty>
+            <div className="empty-reveal reveal" data-reveal>
+              <Empty title="Connect a repository">
+                Enter a GitHub repository URL to load issues and pull requests.
+              </Empty>
+            </div>
           ) : (
-            <>
+            <div className="page-body" key={page}>
 
               {page === 'Overview' && (
                 <>
-                  <div className="stats">
+                  <div className="panel stats reveal" data-reveal>
                     {[
                       ['Open issues', issues.length, 'issue'],
                       ['Open pull requests', prs.length, 'pr'],
                       ['Comparisons', history.length, 'chart']
                     ].map(([label, val, icon]) => (
-                      <div className="panel stat" key={label}>
-                        <div>
+                      <Tilt className="stat" max={3} key={label}>
+                        <div className="stat-label">
                           <span>{label}</span>
-                          <Icon name={icon}/>
+                          <Icon name={icon} size={16}/>
                         </div>
 
                         <strong>{val}</strong>
-                      </div>
+                      </Tilt>
                     ))}
                   </div>
 
-                  <section className="panel">
+                  <section className="panel reveal" data-reveal style={{ '--reveal-delay': '80ms' }}>
                     <div className="section-head">
                       <h2>Open issues</h2>
 
-                      <button onClick={() => navTo('Issues')}>
-                        View all <Icon name="arrow"/>
+                      <button className="ghost" onClick={() => navTo('Issues')}>
+                        View all <Icon name="arrow" size={15}/>
                       </button>
                     </div>
 
@@ -371,7 +533,7 @@ function App() {
               )}
 
               {page === 'Issues' && (
-                <section className="panel">
+                <section className="panel reveal" data-reveal>
                   <div className="section-head">
                     <h2>Issues</h2>
                     <Badge>{issues.length} open</Badge>
@@ -382,7 +544,7 @@ function App() {
               )}
 
               {page === 'Pull requests' && (
-                <section className="panel">
+                <section className="panel reveal" data-reveal>
                   <div className="section-head">
                     <h2>Open pull requests</h2>
                     <Badge>{prs.length} open</Badge>
@@ -418,7 +580,7 @@ function App() {
 
               {page === 'Compare' && (
                 <>
-                  <section className="panel">
+                  <section className="panel reveal" data-reveal>
                     <h2>Select an issue</h2>
 
                     <form
@@ -429,6 +591,7 @@ function App() {
                       }}
                     >
                       <select
+                        aria-label="Select an open issue"
                         required
                         value={issue}
                         onChange={e => {
@@ -456,14 +619,14 @@ function App() {
                     </form>
 
                     {selected && (
-                      <p className="muted">{selected.title}</p>
+                      <p className="selected-issue">{selected.title}</p>
                     )}
                   </section>
 
                   {result && (
-                    <section className="panel">
+                    <section className="results reveal" data-reveal>
 
-                      <div className="section-head">
+                      <div className="section-head results-head">
                         <h2>Comparison results</h2>
 
                         <Badge>
@@ -474,26 +637,19 @@ function App() {
                       {/* Display exactly one recommended solution */}
 
                       {result.recommended != null ? (
-                        <div className="solution">
-                          <div className="section-head">
-                            <h3>Best solution</h3>
-                            <Badge tone="green">Selected</Badge>
+                        <div className="recommendation">
+                          <div>
+                            <div className="eyebrow">Recommended</div>
+                            <h3>PR #{result.recommended}</h3>
                           </div>
 
                           <p>
-                            <strong>
-                              PR #{result.recommended}
-                            </strong>
-                          </p>
-
-                          <p>
-                            <strong>Recommendation reason:</strong>{' '}
                             {result.recommendationReason ||
                               'Highest-ranked eligible solution.'}
                           </p>
                         </div>
                       ) : (
-                        <div className="solution">
+                        <div className="recommendation empty-recommendation">
                           <Badge tone="amber">
                             No solution selected
                           </Badge>
@@ -508,98 +664,118 @@ function App() {
                       {/* Individual solution results */}
 
                       {result.results.length ? (
-                        result.results.map(r => (
-                          <div
-                            className="solution"
-                            key={r.number}
-                          >
-                            <div className="section-head">
-                              <div>
-                                <a
-                                  href={r.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  #{r.number} · {r.title}
-                                </a>
+                        <div className="solution-list">
+                          {result.results.map((r, index) => (
+                            <div
+                              className="reveal"
+                              data-reveal
+                              style={{ '--reveal-delay': `${80 + index * 70}ms` }}
+                              key={r.number}
+                            >
+                            <Tilt
+                              className={'solution' + (isWinner(r) ? ' winner' : '')}
+                              max={3.5}
+                            >
+                              <div className="section-head">
+                                <div className="solution-title">
+                                  <a
+                                    href={r.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    <span className="mono">#{r.number}</span> {r.title}
+                                  </a>
 
-                                <small>by {r.author}</small>
-                              </div>
-
-                              <Badge
-                                tone={isWinner(r) ? 'green' : 'amber'}
-                              >
-                                {isWinner(r)
-                                  ? 'Selected'
-                                  : 'Not selected'}
-                              </Badge>
-                            </div>
-
-                            <div className="score">
-                              Score <b>{r.score}/100</b>
-                            </div>
-
-                            <div className="metrics">
-                              <span>CI: {r.ci}</span>
-                              <span>Files: {r.changedFiles}</span>
-                              <span>Tests: {r.testFiles}</span>
-                              <span>
-                                +{r.additions} / −{r.deletions}
-                              </span>
-                            </div>
-
-                            <details>
-                              <summary>
-                                Score breakdown and files
-                              </summary>
-
-                              <p>
-                                {Object.entries(r.breakdown || {})
-                                  .map(([k, v]) => `${k}: ${v}`)
-                                  .join(' · ')}
-                              </p>
-
-                              {r.files?.map(f => (
-                                <div
-                                  className="file"
-                                  key={f.filename}
-                                >
-                                  {f.filename}
-                                  <span>
-                                    +{f.additions} −{f.deletions}
-                                  </span>
+                                  <small>by {r.author}</small>
                                 </div>
-                              ))}
-                            </details>
 
-                            {!result.historical && (
-                              <div className="actions">
-
-                                <button
-                                  disabled={busy}
-                                  onClick={() => openAction(r, 'close')}
-                                >
-                                  Close PR
-                                </button>
-
-                                <button
-                                  className={isWinner(r) ? 'primary' : ''}
-                                  disabled={
-                                    busy ||
-                                    !isWinner(r) ||
-                                    !r.eligible
-                                  }
-                                  onClick={() => openAction(r, 'merge')}
+                                <Badge
+                                  tone={isWinner(r) ? 'green' : ''}
                                 >
                                   {isWinner(r)
-                                    ? 'Merge selected PR'
-                                    : 'Merge PR'}
-                                </button>
-
+                                    ? 'Selected'
+                                    : 'Not selected'}
+                                </Badge>
                               </div>
-                            )}
-                          </div>
-                        ))
+
+                              <div className="score-row">
+                                <div className="score">
+                                  <span>Score</span>
+                                  <b>{r.score}<em>/100</em></b>
+                                </div>
+
+                                <div className="score-bar" aria-hidden="true">
+                                  <i
+                                    className={isWinner(r) ? 'on' : ''}
+                                    style={{ width: `${Math.max(0, Math.min(100, Number(r.score) || 0))}%` }}
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="metrics">
+                                <span>CI: {r.ci}</span>
+                                <span>Files: {r.changedFiles}</span>
+                                <span>Tests: {r.testFiles}</span>
+                                <span>
+                                  +{r.additions} / −{r.deletions}
+                                </span>
+                              </div>
+
+                              <details>
+                                <summary>
+                                  Score breakdown and files
+                                </summary>
+
+                                <p>
+                                  {Object.entries(r.breakdown || {})
+                                    .map(([k, v]) => `${k}: ${v}`)
+                                    .join(' · ')}
+                                </p>
+
+                                {r.files?.map(f => (
+                                  <div
+                                    className="file"
+                                    key={f.filename}
+                                  >
+                                    {f.filename}
+                                    <span>
+                                      +{f.additions} −{f.deletions}
+                                    </span>
+                                  </div>
+                                ))}
+                              </details>
+
+                              {!result.historical && (
+                                <div className="actions">
+
+                                  <button
+                                    className="ghost"
+                                    disabled={busy}
+                                    onClick={() => openAction(r, 'close')}
+                                  >
+                                    Close PR
+                                  </button>
+
+                                  <button
+                                    className={isWinner(r) ? 'primary' : ''}
+                                    disabled={
+                                      busy ||
+                                      !isWinner(r) ||
+                                      !r.eligible
+                                    }
+                                    onClick={() => openAction(r, 'merge')}
+                                  >
+                                    {isWinner(r)
+                                      ? 'Merge selected PR'
+                                      : 'Merge PR'}
+                                  </button>
+
+                                </div>
+                              )}
+                            </Tilt>
+                            </div>
+                          ))}
+                        </div>
                       ) : (
                         <Empty title="No linked solutions">
                           PR descriptions must reference the issue
@@ -613,17 +789,19 @@ function App() {
               )}
 
               {page === 'History' && (
-                <section className="panel">
+                <section className="panel reveal" data-reveal>
                   <div className="section-head">
                     <h2>Saved comparisons</h2>
                   </div>
 
                   {history.length ? history.map(h => (
                     <div className="item" key={h._id}>
-                      <Icon name="history"/>
+                      <div className="item-icon">
+                        <Icon name="history" size={17}/>
+                      </div>
 
                       <div className="grow">
-                        <b>Issue #{h.issueNumber}</b>
+                        <b>Issue <span className="mono">#{h.issueNumber}</span></b>
 
                         <small>
                           {date(h.createdAt)} · {h.results?.length || 0} solutions
@@ -631,6 +809,7 @@ function App() {
                       </div>
 
                       <button
+                        className="ghost"
                         onClick={() => {
                           setIssue(String(h.issueNumber));
 
@@ -653,7 +832,7 @@ function App() {
                 </section>
               )}
 
-            </>
+            </div>
           )}
         </div>
       </main>
@@ -661,16 +840,35 @@ function App() {
       {modal && (
         <div className="overlay">
           <form
-            className="panel dialog"
+            className="dialog"
             onSubmit={act}
             role="dialog"
             aria-modal="true"
+            aria-labelledby="dialog-title"
           >
-            <h2>Confirm {modal.action}</h2>
+            <div className="dialog-head">
+              <div>
+                <div className="eyebrow">Repository action</div>
+                <h2 id="dialog-title">Confirm {modal.action}</h2>
+              </div>
+
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Close dialog"
+                onClick={() => {
+                  setModal(null);
+                  setError('');
+                  setKey('');
+                }}
+              >
+                <Icon name="close" size={17}/>
+              </button>
+            </div>
 
             <p>
               This will {modal.action} pull request
-              {' '}#{modal.pr.number} on GitHub.
+              {' '}<span className="mono">#{modal.pr.number}</span> on GitHub.
               This action changes the repository.
             </p>
 
@@ -696,7 +894,7 @@ function App() {
               I confirm this action
             </label>
 
-            {error && <p className="error">{error}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
 
             <div className="actions">
               <button
@@ -714,7 +912,7 @@ function App() {
                 className="primary"
                 disabled={busy || !confirm || !key}
               >
-                Confirm
+                {busy ? 'Working…' : 'Confirm'}
               </button>
             </div>
           </form>
@@ -729,7 +927,7 @@ function issueList(items, compare) {
   return items.length ? items.map(i => (
     <div className="item" key={i.number}>
       <div className="item-icon">
-        <Icon name="issue"/>
+        <Icon name="issue" size={17}/>
       </div>
 
       <div className="grow">
@@ -742,12 +940,12 @@ function issueList(items, compare) {
         </a>
 
         <small>
-          #{i.number} · {i.user?.login} · {date(i.created_at)}
+          <span className="mono">#{i.number}</span> · {i.user?.login} · {date(i.created_at)}
         </small>
       </div>
 
-      <button onClick={() => compare(i.number)}>
-        Compare <Icon name="arrow"/>
+      <button className="ghost" onClick={() => compare(i.number)}>
+        Compare <Icon name="arrow" size={15}/>
       </button>
     </div>
   )) : (
