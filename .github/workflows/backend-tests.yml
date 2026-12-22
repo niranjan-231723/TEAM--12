@@ -1,33 +1,30 @@
-name: Backend tests
+name: Backend Tests
 
 on:
   pull_request:
-    branches: [main]
-    paths:
-      - 'project/backend/**'
-      - 'addition.js'
-      - '.github/workflows/backend-tests.yml'
-
-  workflow_dispatch:
-
-permissions:
-  contents: read
+    branches:
+      - main
+  push:
+    branches:
+      - main
 
 jobs:
-  test:
+  backend-tests:
     runs-on: ubuntu-latest
 
-    defaults:
-      run:
-        working-directory: project/backend
-
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22'
 
-      - run: npm install
+      - name: Install backend dependencies
+        working-directory: project/backend
+        run: npm ci
 
-      - run: npm test
+      - name: Run backend tests
+        working-directory: project/backend
+        run: npm test
