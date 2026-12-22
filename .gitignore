@@ -1,14 +1,27 @@
+# Python
 venv/
 __pycache__/
 *.pyc
-.env
 *.db
-.vscode/
 
 # Node.js
 node_modules/
 dist/
 coverage/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Editor
+.vscode/
+
+# Logs
+*.log
+
+# Operating system
+.DS_Store
 
 # ZIP files
 *.zip
