@@ -18,6 +18,7 @@ const paths = {
   external:'M13 4h7v7 M20 4L9 15 M10 4H4v16h16v-6',
   shield:'M12 2l9 4v6c0 5-4 8-9 10-5-2-9-5-9-10V6z M8 12l3 3 5-6',
   close:'M6 6l12 12 M18 6L6 18',
+  menu:'M4 7h16 M4 12h16 M4 17h16',
   clock:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M12 6v6l4 2'
 };
 
@@ -207,6 +208,7 @@ function App() {
   const [modal, setModal] = useState(null);
   const [key, setKey] = useState('');
   const [confirm, setConfirm] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     api.health()
@@ -328,7 +330,29 @@ function App() {
   function navTo(p) {
     setPage(p);
     setError('');
+    setMenuOpen(false);
   }
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const onKey = e => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [page]);
+
+  const apiLabel = online
+    ? 'API connected'
+    : online === null
+      ? 'Checking API'
+      : 'API offline';
 
   const selected = issues.find(
     i => String(i.number) === issue
@@ -345,59 +369,63 @@ function App() {
   return (
     <div className="shell">
 
-      <aside>
-        <div className="brand">
-          <div className="brandmark">
-            <Icon name="code" size={17}/>
-          </div>
-
-          <div>
-            <strong>Impact</strong>
-            <small>Code solution selector</small>
-          </div>
-        </div>
-
-        <div className="side-section">
-          <div className="side-label">Workspace</div>
-
-          <nav aria-label="Workspace">
-            {nav.map(([p, i]) => (
-              <button
-                key={p}
-                className={page === p ? 'active' : ''}
-                aria-current={page === p ? 'page' : undefined}
-                onClick={() => navTo(p)}
-              >
-                <Icon name={i} size={17}/>
-                {p}
-              </button>
-            ))}
-          </nav>
-        </div>
-
-        <div className="side-bottom">
-          <div className="side-label">Repository</div>
-
-          <div className="side-repo">
-            <Icon name="repo" size={16}/>
-            <span>{repo?.fullName || 'Not connected'}</span>
-          </div>
-        </div>
-      </aside>
-
       <main>
-        <header>
-          <div className="crumb">
-            Workspace <span>/</span> <b>{page}</b>
-          </div>
+        <header className="topbar">
+          <div className="topbar-row">
+            <div className="brand">
+              <div className="brandmark">
+                <Icon name="code" size={17}/>
+              </div>
 
-          <div className="status" role="status">
-            <i className={online ? 'on' : ''}/>
-            {online
-              ? 'API connected'
-              : online === null
-                ? 'Checking API'
-                : 'API offline'}
+              <div>
+                <strong>Impact</strong>
+                <small>Code solution selector</small>
+              </div>
+            </div>
+
+            <nav
+              id="primary-nav"
+              className={'top-nav' + (menuOpen ? ' open' : '')}
+              aria-label="Workspace"
+            >
+              {nav.map(([p, i]) => (
+                <button
+                  key={p}
+                  className={page === p ? 'active' : ''}
+                  aria-current={page === p ? 'page' : undefined}
+                  onClick={() => navTo(p)}
+                >
+                  <Icon name={i} size={16}/>
+                  {p}
+                </button>
+              ))}
+            </nav>
+
+            <div className="top-actions">
+              <div className="status" role="status" aria-label={apiLabel}>
+                <i className={online ? 'on' : ''}/>
+                <span className="status-text">{apiLabel}</span>
+              </div>
+
+              <div
+                className={'top-repo' + (repo ? ' on' : '')}
+                title={repo?.fullName || 'Not connected'}
+              >
+                <Icon name="repo" size={15}/>
+                <span>{repo?.fullName || 'Not connected'}</span>
+              </div>
+
+              <button
+                type="button"
+                className="menu-toggle"
+                aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={menuOpen}
+                aria-controls="primary-nav"
+                onClick={() => setMenuOpen(v => !v)}
+              >
+                <Icon name={menuOpen ? 'close' : 'menu'} size={18}/>
+              </button>
+            </div>
           </div>
         </header>
 
