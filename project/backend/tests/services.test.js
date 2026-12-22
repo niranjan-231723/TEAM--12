@@ -83,7 +83,15 @@ test('Calculate successful PR score', () => {
   const analysis = {
     testFiles: 1,
     additions: 20,
-    deletions: 5
+    deletions: 5,
+    files: [
+      {
+        filename: 'src/example.js',
+        metrics: {
+          patchAvailable: true
+        }
+      }
+    ]
   };
 
   const checks = {
