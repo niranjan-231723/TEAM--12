@@ -1,4 +1,7 @@
-const base = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000/api').replace(/\/$/, '');
+const base = (
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? '/api' : 'http://127.0.0.1:5000/api')
+).replace(/\/$/, '');
 const part = encodeURIComponent;
 async function request(path, options = {}) {
   let response;
